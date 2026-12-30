@@ -1,0 +1,32 @@
+name: murmur-grpc-probe
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Murmur gRPC probe
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -u
+          echo "== ports =="
+          for p in 443 9090; do timeout 3 bash -c "</dev/tcp/api.murmur.dev/$p" 2>/dev/null && echo "$p open" || echo "$p closed"; done
+          curl -fsSL -o /tmp/grpcurl.tgz https://github.com/fullstorydev/grpcurl/releases/download/v1.9.4/grpcurl_1.9.4_linux_x86_64.tar.gz
+          tar -xzf /tmp/grpcurl.tgz -C /tmp grpcurl
+          G=/tmp/grpcurl
+          echo "== 9090 TLS list =="
+          $G -max-time 10 api.murmur.dev:9090 list 2>&1 | head -20 || true
+          echo "== 9090 plaintext list =="
+          $G -plaintext -max-time 10 api.murmur.dev:9090 list 2>&1 | head -20 || true
+          echo "== 443 TLS list =="
+          $G -max-time 10 api.murmur.dev:443 list 2>&1 | head -20 || true
+          echo "== GetAuthConfig 9090 TLS =="
+          $G -max-time 10 -d '{}' api.murmur.dev:9090 murmur.api.v1.MurmurService/GetAuthConfig 2>&1 | head -30 || true
+          echo "== ListTenants 9090 TLS with GH token =="
+          $G -max-time 10 -H "authorization: Bearer $GH_TOKEN" -d '{}' api.murmur.dev:9090 murmur.api.v1.MurmurService/ListTenants 2>&1 | head -50 || true
+          echo "== WhoAmI 9090 TLS with GH token =="
+          $G -max-time 10 -H "authorization: Bearer $GH_TOKEN" -d '{}' api.murmur.dev:9090 murmur.api.v1.MurmurService/WhoAmI 2>&1 | head -30 || true
+          echo "== ListTenants 443 with GH token =="
+          $G -max-time 10 -H "authorization: Bearer $GH_TOKEN" -d '{}' api.murmur.dev:443 murmur.api.v1.MurmurService/ListTenants 2>&1 | head -30 || true
