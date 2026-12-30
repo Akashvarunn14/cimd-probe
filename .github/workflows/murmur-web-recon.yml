@@ -1,0 +1,42 @@
+name: murmur-web-recon
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Murmur dashboard assets
+        run: |
+          set -u
+          curl -fsSL -m 30 https://cloud.murmur.dev/ -o index.html
+          echo "index bytes: $(wc -c < index.html)"
+          python3 - <<'PY'
+          import re
+          s=open('index.html',errors='ignore').read()
+          urls=sorted(set(re.findall(r'(?:src|href)=["\']([^"\']+\.(?:js|css|json))["\']', s)))
+          open('urls.txt','w').write('\n'.join(urls)+'\n')
+          print('\n'.join(urls[:50]))
+          PY
+          mkdir -p web
+          i=0
+          while IFS= read -r u; do
+            [ -n "$u" ] || continue
+            case "$u" in
+              http*) url="$u" ;;
+              //*) url="https:$u" ;;
+              /*) url="https://cloud.murmur.dev$u" ;;
+              *) url="https://cloud.murmur.dev/$u" ;;
+            esac
+            curl -fsSL -m 20 "$url" -o "web/$i-$(basename "$u" | tr -c 'A-Za-z0-9._-' '_')" || true
+            i=$((i+1))
+          done < urls.txt
+          ls -la web | head -30
+          tar -czf murmur-web.tar.gz index.html urls.txt web
+          echo "tar bytes: $(wc -c < murmur-web.tar.gz)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: murmur-web
+          path: murmur-web.tar.gz
+          if-no-files-found: ignore
