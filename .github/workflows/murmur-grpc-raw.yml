@@ -1,0 +1,107 @@
+name: murmur-grpc-raw
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Raw gRPC calls to Murmur
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          pip -q install grpcio
+          python3 - <<'PY'
+          import grpc, os, struct
+          tok=os.environ['GH_TOKEN']
+          creds=grpc.ssl_channel_credentials()
+          ch=grpc.secure_channel('api.murmur.dev:9090', creds)
+          def call(method, msg=b''):
+              rpc=ch.unary_unary('/murmur.api.v1.MurmurService/'+method, request_serializer=lambda x:x, response_deserializer=lambda x:x)
+              try:
+                  r=rpc(msg, metadata=[('authorization','Bearer '+tok)], timeout=15)
+                  return ('OK', r)
+              except grpc.RpcError as e:
+                  return ('ERR', f'{e.code()} {e.details()}')
+          def vi(n):
+              out=b''
+              while True:
+                  b=n&0x7f; n>>=7
+                  if n: out+=bytes([b|0x80])
+                  else: out+=bytes([b]); return out
+          def tag(f,w): return vi((f<<3)|w)
+          def s(f,v): v=v.encode(); return tag(f,2)+vi(len(v))+v
+          def m(f,v): return tag(f,2)+vi(len(v))+v
+          def i(f,v): return tag(f,0)+vi(v)
+          def tenant(prov,org): return i(1,prov)+s(2,org)
+          def decode(b, ind=0):
+              p=0; out=[]
+              while p<len(b):
+                  key=0; sh=0
+                  while True:
+                      x=b[p]; p+=1; key|=(x&0x7f)<<sh; sh+=7
+                      if not x&0x80: break
+                  f=key>>3; w=key&7
+                  if w==0:
+                      v=0; sh=0
+                      while True:
+                          x=b[p]; p+=1; v|=(x&0x7f)<<sh; sh+=7
+                          if not x&0x80: break
+                      out.append(' '*ind+f'f{f}: varint {v}')
+                  elif w==2:
+                      ln=0; sh=0
+                      while True:
+                          x=b[p]; p+=1; ln|=(x&0x7f)<<sh; sh+=7
+                          if not x&0x80: break
+                      v=b[p:p+ln]; p+=ln
+                      try:
+                          t=v.decode('utf-8')
+                          if all(32<=ord(c)<127 or c in '\n\t\r' for c in t):
+                              out.append(' '*ind+f'f{f}: str {t!r}')
+                          else: raise ValueError
+                      except Exception:
+                          out.append(' '*ind+f'f{f}: bytes({ln}) {v.hex()[:120]}')
+                          if ln and ln<400:
+                              try: out.extend(decode(v,ind+2))
+                              except Exception: pass
+                  elif w==5:
+                      v=b[p:p+4]; p+=4; out.append(' '*ind+f'f{f}: fixed32 {v.hex()}')
+                  elif w==1:
+                      v=b[p:p+8]; p+=8; out.append(' '*ind+f'f{f}: fixed64 {v.hex()}')
+                  else:
+                      out.append(' '*ind+f'f{f}: wire {w}'); break
+              return out
+          for method,msg in [('ListTenants',b''),('WhoAmI',b''),('GetAuthConfig',b'')]:
+              st,r=call(method,msg)
+              print('=====',method,st)
+              if st=='OK':
+                  print('raw:',r.hex())
+                  print('\n'.join(decode(r)))
+              else: print(r)
+          # CheckTenantStanding
+          req=b''
+          for ns in ['github_app/Akashvarunn14','github_oauth/Akashvarunn14','github_app/Hunt3r-Security','github_app/definitely-not-a-real-org-xyz']:
+              req+=s(1,ns)
+          for prov,org in [(2,'Akashvarunn14'),(1,'Akashvarunn14'),(2,'Hunt3r-Security'),(2,'definitely-not-a-real-org-xyz')]:
+              req+=m(2,tenant(prov,org))
+          st,r=call('CheckTenantStanding',req)
+          print('===== CheckTenantStanding',st)
+          if st=='OK':
+              print('raw:',r.hex())
+              print('\n'.join(decode(r)))
+          else: print(r)
+          # ActivateTenant own personal tenant
+          req=m(1,tenant(2,'Akashvarunn14'))
+          st,r=call('ActivateTenant',req)
+          print('===== ActivateTenant github_app/Akashvarunn14',st)
+          if st=='OK':
+              print('raw:',r.hex()); print('\n'.join(decode(r)))
+          else: print(r)
+          # Re-list tenants
+          st,r=call('ListTenants',b'')
+          print('===== ListTenants after activate',st)
+          if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
+          else: print(r)
+          PY
