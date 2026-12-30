@@ -11,7 +11,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           MURMUR_IDENTITY_TOKEN: ${{ secrets.GH_TOKEN }}
           MURMUR_AUTH_METHOD: github_oauth
-          MURMUR_TENANT_PROVIDER: github_oauth
+          MURMUR_TENANT_PROVIDER: github_app
           MURMUR_TENANT_ORG: Akashvarunn14
           MURMUR_API_ADDRESS: api.murmur.dev:9090
         run: |
@@ -21,7 +21,7 @@ jobs:
           mkdir -p ~/.murmur
           cat > ~/.murmur/murmur.yaml <<'YAML'
           tenant:
-            provider: github_oauth
+            provider: github_app
             org: Akashvarunn14
           api:
             address: api.murmur.dev:9090
