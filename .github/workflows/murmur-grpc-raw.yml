@@ -21,7 +21,7 @@ jobs:
           def call(method, msg=b''):
               rpc=ch.unary_unary('/murmur.api.v1.MurmurService/'+method, request_serializer=lambda x:x, response_deserializer=lambda x:x)
               try:
-                  r=rpc(msg, metadata=[('authorization','Bearer '+tok)], timeout=15)
+                  r=rpc(msg, metadata=[('authorization','Bearer '+tok),('murmur-auth-method','github_oauth')], timeout=15)
                   return ('OK', r)
               except grpc.RpcError as e:
                   return ('ERR', f'{e.code()} {e.details()}')
@@ -73,25 +73,18 @@ jobs:
                   else:
                       out.append(' '*ind+f'f{f}: wire {w}'); break
               return out
-          for method,msg in [('ListTenants',b''),('WhoAmI',b''),('GetAuthConfig',b'')]:
+          for method,msg in [('ListTenants',b''),('WhoAmI',b''),('GetAuthConfig',b''),('GetTenantFlags',m(1,tenant(2,'Akashvarunn14')))]:
               st,r=call(method,msg)
               print('=====',method,st)
               if st=='OK':
                   print('raw:',r.hex())
                   print('\n'.join(decode(r)))
               else: print(r)
-          # CheckTenantStanding
-          req=b''
-          for ns in ['github_app/Akashvarunn14','github_oauth/Akashvarunn14','github_app/Hunt3r-Security','github_app/definitely-not-a-real-org-xyz']:
-              req+=s(1,ns)
-          for prov,org in [(2,'Akashvarunn14'),(1,'Akashvarunn14'),(2,'Hunt3r-Security'),(2,'definitely-not-a-real-org-xyz')]:
-              req+=m(2,tenant(prov,org))
-          st,r=call('CheckTenantStanding',req)
-          print('===== CheckTenantStanding',st)
-          if st=='OK':
-              print('raw:',r.hex())
-              print('\n'.join(decode(r)))
-          else: print(r)
+          for prov,org in [(2,'Hunt3r-Security'),(1,'Akashvarunn14'),(2,'definitely-not-a-real-org-xyz')]:
+              st,r=call('GetTenantFlags',m(1,tenant(prov,org)))
+              print('===== GetTenantFlags',prov,org,st)
+              if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
+              else: print(r)
           # ActivateTenant own personal tenant
           req=m(1,tenant(2,'Akashvarunn14'))
           st,r=call('ActivateTenant',req)
