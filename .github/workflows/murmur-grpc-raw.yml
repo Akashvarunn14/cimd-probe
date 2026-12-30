@@ -73,14 +73,14 @@ jobs:
                   else:
                       out.append(' '*ind+f'f{f}: wire {w}'); break
               return out
-          for method,msg in [('ListTenants',b''),('WhoAmI',b''),('GetAuthConfig',b''),('GetTenantFlags',m(1,tenant(2,'Akashvarunn14')))]:
+          for method,msg in [('ListTenants',b''),('WhoAmI',b''),('GetAuthConfig',b''),('GetTenantFlags',m(1,tenant(2,'akashvarunn14'))),('GetTenantFlags',m(1,tenant(2,'Akashvarunn14'))),('GetOnboardingPreferences',m(1,tenant(2,'akashvarunn14')))]:
               st,r=call(method,msg)
               print('=====',method,st)
               if st=='OK':
                   print('raw:',r.hex())
                   print('\n'.join(decode(r)))
               else: print(r)
-          for prov,org in [(2,'Hunt3r-Security'),(1,'Akashvarunn14'),(2,'definitely-not-a-real-org-xyz')]:
+          for prov,org in [(2,'akashvarunn14'),(2,'Hunt3r-Security')]:
               st,r=call('GetTenantFlags',m(1,tenant(prov,org)))
               print('===== GetTenantFlags',prov,org,st)
               if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
