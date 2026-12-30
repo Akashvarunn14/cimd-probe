@@ -1,0 +1,18 @@
+name: murmur-probe
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Murmur
+        run: |
+          set -u
+          for u in https://api.murmur.dev/v1/whoami https://api.murmur.dev/v1 https://cloud.murmur.dev/ https://api.murmur.dev/mcp https://docs.murmur.dev/llms.txt; do
+            echo "===== $u"
+            curl -sS -m 15 -D /tmp/h -o /tmp/b -w "HTTP %{http_code} size=%{size_download}\n" "$u" || echo "curl failed"
+            head -15 /tmp/h
+            echo "--- body ---"
+            head -c 600 /tmp/b; echo
+          done
