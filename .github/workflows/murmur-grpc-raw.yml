@@ -73,7 +73,7 @@ jobs:
                   else:
                       out.append(' '*ind+f'f{f}: wire {w}'); break
               return out
-          for method,msg in [('ListTenants',b''),('WhoAmI',b''),('GetAuthConfig',b''),('GetTenantFlags',m(1,tenant(2,'akashvarunn14'))),('GetTenantFlags',m(1,tenant(2,'Akashvarunn14'))),('GetOnboardingPreferences',m(1,tenant(2,'akashvarunn14')))]:
+          for method,msg in [('ListTenants',b''),('WhoAmI',b''),('GetAuthConfig',b''),('GetTenantFlags',m(1,tenant(2,'akashvarunn14'))),('GetTenantFlags',m(1,tenant(2,'Akashvarunn14'))),('GetOnboardingPreferences',m(1,tenant(2,'akashvarunn14'))),('IsDashboardGitHubCredentialAvailable',m(1,tenant(2,'akashvarunn14')))]:
               st,r=call(method,msg)
               print('=====',method,st)
               if st=='OK':
@@ -95,6 +95,25 @@ jobs:
           # Re-list tenants
           st,r=call('ListTenants',b'')
           print('===== ListTenants after activate',st)
+          if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
+          else: print(r)
+          # Activate own org tenant Hunt3r-Security
+          req=m(1,tenant(2,'Hunt3r-Security'))
+          st,r=call('ActivateTenant',req)
+          print('===== ActivateTenant github_app/Hunt3r-Security',st)
+          if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
+          else: print(r)
+          for org in ['hunt3r-security','Hunt3r-Security']:
+              st,r=call('GetTenantFlags',m(1,tenant(2,org)))
+              print('===== GetTenantFlags after activate',org,st)
+              if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
+              else: print(r)
+          st,r=call('IsDashboardGitHubCredentialAvailable',m(1,tenant(2,'hunt3r-security')))
+          print('===== IsDashboardGitHubCredentialAvailable hunt3r-security',st)
+          if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
+          else: print(r)
+          st,r=call('ListTenants',b'')
+          print('===== ListTenants after org activate',st)
           if st=='OK': print('raw:',r.hex()); print('\n'.join(decode(r)))
           else: print(r)
           PY
