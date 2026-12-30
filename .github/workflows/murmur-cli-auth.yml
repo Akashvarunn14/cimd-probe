@@ -10,6 +10,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           MURMUR_IDENTITY_TOKEN: ${{ secrets.GH_TOKEN }}
+          MURMUR_AUTH_METHOD: github_oauth
           MURMUR_TENANT_PROVIDER: github_oauth
           MURMUR_TENANT_ORG: Akashvarunn14
           MURMUR_API_ADDRESS: api.murmur.dev:9090
@@ -17,9 +18,19 @@ jobs:
           set -u
           curl -fsSL -o /tmp/murmur https://github.com/prassoai/homebrew-tap/releases/download/stable/murmur-linux-amd64
           chmod +x /tmp/murmur
+          mkdir -p ~/.murmur
+          cat > ~/.murmur/murmur.yaml <<'YAML'
+          tenant:
+            provider: github_oauth
+            org: Akashvarunn14
+          api:
+            address: api.murmur.dev:9090
+          YAML
           echo "== version =="
           /tmp/murmur version 2>&1 | head -20 || true
           echo "== get workspace =="
           /tmp/murmur get workspace 2>&1 | head -40 || true
           echo "== get agent-persona =="
           /tmp/murmur get agent-persona 2>&1 | head -40 || true
+          echo "== describe =="
+          /tmp/murmur describe 2>&1 | head -40 || true
