@@ -6,13 +6,28 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe Murmur
+      - name: Fetch Murmur OpenAPI
         run: |
           set -u
-          for u in https://api.murmur.dev/v1/whoami https://api.murmur.dev/v1 https://cloud.murmur.dev/ https://api.murmur.dev/mcp https://docs.murmur.dev/llms.txt; do
-            echo "===== $u"
-            curl -sS -m 15 -D /tmp/h -o /tmp/b -w "HTTP %{http_code} size=%{size_download}\n" "$u" || echo "curl failed"
-            head -15 /tmp/h
-            echo "--- body ---"
-            head -c 600 /tmp/b; echo
+          curl -fsSL -m 30 https://docs.murmur.dev/api-reference/openapi.json -o murmur-openapi.json && echo "spec bytes: $(wc -c < murmur-openapi.json)" || echo "spec fetch failed"
+          head -c 300 murmur-openapi.json || true; echo
+      - name: Test Murmur auth with gh token
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -u
+          echo "== whoami =="
+          curl -sS -m 15 -D /tmp/h -o /tmp/b -w "HTTP %{http_code}\n" https://api.murmur.dev/v1/whoami -H "Authorization: Bearer $GH_TOKEN" || true
+          head -20 /tmp/h; echo "--- body ---"; head -c 1000 /tmp/b; echo
+          echo "== auth config probes =="
+          for p in /v1/auth-config /v1/authConfig /v1/auth/config /v1/tenants /v1/whoami; do
+            echo "-- $p"
+            curl -sS -m 10 -D /tmp/h2 -o /tmp/b2 -w "HTTP %{http_code}\n" "https://api.murmur.dev$p" -H "Authorization: Bearer $GH_TOKEN" || true
+            head -c 400 /tmp/b2; echo
           done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: murmur-openapi
+          path: murmur-openapi.json
+          if-no-files-found: ignore
