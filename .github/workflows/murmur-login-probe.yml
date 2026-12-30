@@ -1,0 +1,28 @@
+name: murmur-login-probe
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run murmur login with GH token
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          BROWSER: /bin/true
+        run: |
+          set -u
+          curl -fsSL -o /tmp/murmur https://github.com/prassoai/homebrew-tap/releases/download/stable/murmur-linux-amd64
+          chmod +x /tmp/murmur
+          timeout 25 script -qec "BROWSER=/bin/true /tmp/murmur login" /tmp/murmur-login.log >/dev/null 2>&1 || true
+          python3 - <<'PY'
+          import re
+          data=open('/tmp/murmur-login.log','rb').read().decode('utf-8','ignore')
+          clean=re.sub(r'\x1b\[[0-9;?]*[ -/]*[@-~]','',data)
+          clean=re.sub(r'\x1b\][^\x07]*\x07','',clean)
+          clean=re.sub(r'\r','\n',clean)
+          lines=[l for l in clean.splitlines() if l.strip()]
+          print('\n'.join(lines[-120:]))
+          PY
+          echo "== home config =="
+          cat ~/.murmur/murmur.yaml 2>/dev/null || true
